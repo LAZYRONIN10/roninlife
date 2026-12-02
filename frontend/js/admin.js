@@ -13,7 +13,8 @@ const store = {
 let authToken = store.get("author_admin_token", null);
 let currentLibrary = [];
 let currentSuggestions = [];
-let uploadedImageData = "";
+let uploadedImageData = { portrait: "", landscape: "" };
+let editingItemId = null;
 
 async function initAdmin() {
   if (!authToken) {
@@ -165,7 +166,8 @@ function renderItemsTable() {
   }
 
   tbody.innerHTML = currentLibrary.map(item => {
-    const thumb = item.poster ? `<img class="item-thumb" src="${esc(item.poster)}" alt="">` : `<span class="item-thumb-ph">${esc((item.type || 'IT').slice(0, 2).toUpperCase())}</span>`;
+    const portraitImage = item.portraitImageUrl || item.poster || item.back || "";
+    const thumb = portraitImage ? `<img class="item-thumb" src="${esc(portraitImage)}" alt="">` : `<span class="item-thumb-ph">${esc((item.type || 'IT').slice(0, 2).toUpperCase())}</span>`;
     return `
       <tr>
         <td>
@@ -182,6 +184,7 @@ function renderItemsTable() {
         <td>${Number(item.rating || 0).toFixed(1)}</td>
         <td>${item.isAuthorPick ? '<span style="color:var(--gold);font-weight:600">Curator Pick</span>' : '<span style="color:var(--mute)">Standard</span>'}</td>
         <td>
+          <button class="btn ghost" style="padding:4px 12px;font-size:.75rem" onclick="editItem('${item.id}')">Edit</button>
           <button class="btn ghost" style="padding:4px 12px;font-size:.75rem;color:#fca5a5;border-color:rgba(255,90,54,0.3)" onclick="deleteItem('${item.id}')">Delete</button>
         </td>
       </tr>
@@ -229,43 +232,113 @@ async function handlePublishSubmit(e) {
   const isAuthorPick = $("#uAuthorPick").checked;
 
   const genres = genresRaw ? genresRaw.split(",").map(s => s.trim()).filter(Boolean) : ["Featured"];
-  const poster = uploadedImageData || $("#uPosterUrl").value.trim() || "";
-
   const btn = $("#publishSubmitBtn");
   btn.disabled = true;
-  btn.textContent = "Publishing...";
+  btn.textContent = editingItemId ? "Saving..." : "Publishing...";
 
   try {
-    const res = await fetch('/api/items', {
-      method: 'POST',
+    const portraitImageUrl = uploadedImageData.portrait
+      ? await uploadImageKit(uploadedImageData.portrait, $("#uPortraitFile").files[0]?.name)
+      : $("#uPortraitUrl").value.trim();
+    const landscapeImageUrl = uploadedImageData.landscape
+      ? await uploadImageKit(uploadedImageData.landscape, $("#uLandscapeFile").files[0]?.name)
+      : $("#uLandscapeUrl").value.trim();
+    const res = await fetch(editingItemId ? `/api/items/${encodeURIComponent(editingItemId)}` : '/api/items', {
+      method: editingItemId ? 'PUT' : 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${authToken}`
       },
       body: JSON.stringify({
         type, title, creator, date, rating, isAuthorPick,
-        poster, back: poster, g: genres, ov, url, fullText
+        portraitImageUrl,
+        landscapeImageUrl: landscapeImageUrl || portraitImageUrl,
+        poster: portraitImageUrl,
+        back: landscapeImageUrl || portraitImageUrl,
+        g: genres, ov, url, fullText
       })
     });
 
     const data = await res.json();
     if (res.ok && data.success) {
-      $("#publishForm").reset();
-      uploadedImageData = "";
-      $("#imgPreview").style.display = "none";
+      const action = editingItemId ? "Updated" : "Published";
+      resetPublishForm();
       await loadLibrary();
       updateStats();
       switchTab('tabItems');
-      showToast(`Published "${title}" to Vault.`);
+      showToast(`${action} "${title}" in Vault.`);
     } else {
       alert(data.error || "Failed to publish item.");
     }
-  } catch {
-    alert("Network error connecting to backend.");
+  } catch (error) {
+    alert(error.message || "Network error connecting to backend.");
   } finally {
     btn.disabled = false;
-    btn.textContent = "Publish to Vault";
+    btn.textContent = editingItemId ? "Save Changes" : "Publish to Vault";
   }
+}
+
+async function uploadImageKit(imageData, fileName) {
+  const res = await fetch('/api/uploads/imagekit', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${authToken}`
+    },
+    body: JSON.stringify({ imageData, fileName })
+  });
+  const data = await res.json();
+  if (!res.ok || !data.success || !data.url) {
+    throw new Error(data.error || "ImageKit upload failed.");
+  }
+  return data.url;
+}
+
+function editItem(id) {
+  const item = currentLibrary.find(entry => entry.id === id);
+  if (!item) return;
+
+  editingItemId = id;
+  $("#publishForm").reset();
+  $("#uType").value = item.type || "story";
+  $("#uTitle").value = item.title || "";
+  $("#uCreator").value = item.creator || "";
+  $("#uDate").value = item.date || "";
+  $("#uRating").value = item.rating || 9.5;
+  $("#uGenres").value = Array.isArray(item.g) ? item.g.join(", ") : "";
+  $("#uOv").value = item.ov || "";
+  $("#uUrl").value = item.url || "";
+  $("#uText").value = item.fullText || "";
+  $("#uAuthorPick").checked = Boolean(item.isAuthorPick);
+  const portraitUrl = item.portraitImageUrl || item.poster || item.back || "";
+  const landscapeUrl = item.landscapeImageUrl || item.back || item.poster || "";
+  $("#uPortraitUrl").value = portraitUrl;
+  $("#uLandscapeUrl").value = landscapeUrl;
+  setImagePreview("portrait", portraitUrl);
+  setImagePreview("landscape", landscapeUrl);
+  uploadedImageData = { portrait: "", landscape: "" };
+  $("#publishHeading").textContent = "Edit Vault Item";
+  $("#publishSubmitBtn").textContent = "Save Changes";
+  $("#cancelEditBtn").style.display = "inline-flex";
+  switchTab("tabPublish");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function cancelEdit() {
+  resetPublishForm();
+}
+
+function resetPublishForm() {
+  $("#publishForm").reset();
+  editingItemId = null;
+  uploadedImageData = { portrait: "", landscape: "" };
+  $("#publishHeading").textContent = "Publish to Vault";
+  $("#publishSubmitBtn").textContent = "Publish to Vault";
+  $("#cancelEditBtn").style.display = "none";
+  ["portrait", "landscape"].forEach(kind => {
+    $(`#u${kind === "portrait" ? "Portrait" : "Landscape"}File`).value = "";
+    setImagePreview(kind, "");
+  });
 }
 
 // Delete Item
@@ -324,31 +397,53 @@ function adoptSuggestion(type, title, creator, link, notes) {
 }
 
 // File Preview
-function previewFile(input) {
+function previewFile(input, kind) {
   const file = input.files[0];
   if (!file) return;
 
   if (file.size > 5 * 1024 * 1024) {
     alert("Please choose an image under 5MB.");
+    input.value = "";
     return;
   }
 
   const reader = new FileReader();
   reader.onload = ev => {
-    uploadedImageData = ev.target.result;
-    $("#imgPreview").src = uploadedImageData;
-    $("#imgPreview").style.display = "block";
-    $("#uploadPrompt").textContent = `Selected: ${file.name}`;
+    uploadedImageData[kind] = ev.target.result;
+    const prefix = kind === "portrait" ? "Portrait" : "Landscape";
+    $(`#${kind}UploadPrompt`).textContent = `Selected: ${file.name}`;
+    setImagePreview(kind, ev.target.result);
+    $(`#u${prefix}Url`).value = "";
   };
   reader.readAsDataURL(file);
 }
 
-function previewUrl(url) {
-  if (!url) return;
-  uploadedImageData = url;
-  $("#imgPreview").src = url;
-  $("#imgPreview").style.display = "block";
-  $("#uploadPrompt").textContent = "Image loaded from URL";
+function previewUrl(url, kind) {
+  uploadedImageData[kind] = "";
+  const prefix = kind === "portrait" ? "Portrait" : "Landscape";
+  $(`#${kind}UploadPrompt`).textContent = url ? "Image URL selected" : `Upload ${kind} image from computer`;
+  setImagePreview(kind, url);
+  $(`#u${prefix}File`).value = "";
+}
+
+function setImagePreview(kind, url) {
+  const prefix = kind === "portrait" ? "Portrait" : "Landscape";
+  const image = $(`#${kind}Preview`);
+  const prompt = $(`#${kind}UploadPrompt`);
+  image.onerror = () => {
+    image.style.display = "none";
+    image.removeAttribute("src");
+    prompt.textContent = "Image could not be loaded";
+  };
+  if (!url) {
+    image.style.display = "none";
+    image.removeAttribute("src");
+    prompt.textContent = `Upload ${kind} image from computer`;
+    return;
+  }
+  image.src = url;
+  image.style.display = "block";
+  prompt.textContent = `${prefix} image preview`;
 }
 
 function showToast(msg) {

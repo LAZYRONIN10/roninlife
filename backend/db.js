@@ -76,6 +76,8 @@ async function initDb() {
           is_author_pick BOOLEAN DEFAULT FALSE,
           poster TEXT,
           back TEXT,
+          portrait_image_url TEXT,
+          landscape_image_url TEXT,
           genres JSONB DEFAULT '[]'::jsonb,
           overview TEXT,
           url TEXT,
@@ -109,6 +111,16 @@ async function initDb() {
         );
       `);
 
+      await client.query(`
+        ALTER TABLE library_items ADD COLUMN IF NOT EXISTS portrait_image_url TEXT;
+        ALTER TABLE library_items ADD COLUMN IF NOT EXISTS landscape_image_url TEXT;
+        UPDATE library_items
+        SET portrait_image_url = COALESCE(NULLIF(portrait_image_url, ''), NULLIF(poster, ''), NULLIF(back, '')),
+            landscape_image_url = COALESCE(NULLIF(landscape_image_url, ''), NULLIF(back, ''), NULLIF(poster, ''))
+        WHERE NULLIF(portrait_image_url, '') IS NULL
+           OR NULLIF(landscape_image_url, '') IS NULL;
+      `);
+
       // 2. Seed default author user if empty
       const userCountRes = await client.query('SELECT COUNT(*) FROM users;');
       if (parseInt(userCountRes.rows[0].count, 10) === 0) {
@@ -131,8 +143,8 @@ async function initDb() {
           for (const it of initialItems) {
             await client.query(
               `INSERT INTO library_items 
-               (id, type, title, creator, date, rating, is_author_pick, poster, back, genres, overview, url, full_text)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+               (id, type, title, creator, date, rating, is_author_pick, poster, back, portrait_image_url, landscape_image_url, genres, overview, url, full_text)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
                ON CONFLICT (id) DO NOTHING;`,
               [
                 it.id,
@@ -144,6 +156,8 @@ async function initDb() {
                 Boolean(it.isAuthorPick),
                 it.poster || '',
                 it.back || it.poster || '',
+                it.portraitImageUrl || it.poster || '',
+                it.landscapeImageUrl || it.back || it.poster || '',
                 JSON.stringify(Array.isArray(it.g) ? it.g : []),
                 it.ov || '',
                 it.url || '',
@@ -186,8 +200,10 @@ async function getLibraryItems() {
         date: row.date || '',
         rating: row.rating ? parseFloat(row.rating) : 0,
         isAuthorPick: Boolean(row.is_author_pick),
-        poster: row.poster || '',
-        back: row.back || '',
+        portraitImageUrl: row.portrait_image_url || row.poster || row.back || '',
+        landscapeImageUrl: row.landscape_image_url || row.back || row.poster || '',
+        poster: row.portrait_image_url || row.poster || row.back || '',
+        back: row.landscape_image_url || row.back || row.poster || '',
         g: Array.isArray(row.genres) ? row.genres : (typeof row.genres === 'string' ? JSON.parse(row.genres) : []),
         ov: row.overview || '',
         url: row.url || '',
@@ -205,8 +221,8 @@ async function saveLibraryItem(item) {
     try {
       await pool.query(
         `INSERT INTO library_items 
-         (id, type, title, creator, date, rating, is_author_pick, poster, back, genres, overview, url, full_text)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         (id, type, title, creator, date, rating, is_author_pick, poster, back, portrait_image_url, landscape_image_url, genres, overview, url, full_text)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          ON CONFLICT (id) DO UPDATE SET
            type = EXCLUDED.type,
            title = EXCLUDED.title,
@@ -216,6 +232,8 @@ async function saveLibraryItem(item) {
            is_author_pick = EXCLUDED.is_author_pick,
            poster = EXCLUDED.poster,
            back = EXCLUDED.back,
+           portrait_image_url = EXCLUDED.portrait_image_url,
+           landscape_image_url = EXCLUDED.landscape_image_url,
            genres = EXCLUDED.genres,
            overview = EXCLUDED.overview,
            url = EXCLUDED.url,
@@ -228,8 +246,10 @@ async function saveLibraryItem(item) {
           item.date || '',
           item.rating || 9.5,
           Boolean(item.isAuthorPick),
-          item.poster || '',
-          item.back || item.poster || '',
+          item.portraitImageUrl || item.poster || '',
+          item.landscapeImageUrl || item.back || item.portraitImageUrl || item.poster || '',
+          item.portraitImageUrl || item.poster || '',
+          item.landscapeImageUrl || item.back || item.portraitImageUrl || item.poster || '',
           JSON.stringify(Array.isArray(item.g) ? item.g : []),
           item.ov || '',
           item.url || '',

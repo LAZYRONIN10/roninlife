@@ -8,10 +8,11 @@ const { initDb, isDbConnected } = require('./backend/db');
 const { handleAuthRoutes } = require('./backend/routes/auth');
 const { handleLibraryRoutes } = require('./backend/routes/library');
 const { handleSuggestionRoutes } = require('./backend/routes/suggestions');
+const { handleUploadRoutes } = require('./backend/routes/uploads');
 
 function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 }
 
@@ -87,7 +88,7 @@ const server = http.createServer(async (req, res) => {
   const pathname = reqUrl.pathname;
 
   let body = {};
-  if (req.method === 'POST') {
+  if (req.method === 'POST' || req.method === 'PUT') {
     try {
       body = await parseJsonBody(req);
     } catch {
@@ -101,6 +102,11 @@ const server = http.createServer(async (req, res) => {
   if (pathname.startsWith('/api/auth')) {
     if (await handleAuthRoutes(req, res, pathname, body, sendJson)) return;
     return sendJson(res, 404, { error: 'Auth endpoint not found' });
+  }
+
+  if (pathname.startsWith('/api/uploads')) {
+    if (await handleUploadRoutes(req, res, pathname, body, sendJson)) return;
+    return sendJson(res, 404, { error: 'Upload endpoint not found' });
   }
 
   if (pathname.startsWith('/api/library') || pathname.startsWith('/api/items')) {

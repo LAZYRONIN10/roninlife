@@ -359,7 +359,6 @@ header {
   gap: 8px;
   overflow-x: auto;
   padding: 24px clamp(16px, 4vw, 48px) 4px;
-  scrollbar-width: none;
 }
 
 .chip {
@@ -426,7 +425,6 @@ section.row {
   overflow-x: auto;
   padding: 16px clamp(16px, 4vw, 48px) 28px;
   scroll-snap-type: x proximity;
-  scrollbar-width: none;
 }
 
 .grid {
@@ -678,17 +676,18 @@ section.row {
 
 .sheet .top {
   position: relative;
-  aspect-ratio: 16/8;
+  aspect-ratio: 16 / 9;
   background-size: cover;
   background-position: center;
   background-color: #19152a;
+  background-repeat: no-repeat;
 }
 
 .sheet .top::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, var(--panel), transparent 75%);
+  background: linear-gradient(0deg, var(--panel) 0%, rgba(19, 16, 31, .55) 42%, rgba(0, 0, 0, .12) 100%);
 }
 
 .sheet iframe {

@@ -55,6 +55,14 @@ function populateDb(items) {
   }
 }
 
+function portraitImage(item) {
+  return item.portraitImageUrl || item.poster || item.back || "";
+}
+
+function landscapeImage(item) {
+  return item.landscapeImageUrl || item.back || item.portraitImageUrl || item.poster || "";
+}
+
 /* Fetch Library from Backend with Static/Offline Fallbacks */
 async function fetchLibrary() {
   // 1. Try live backend REST API
@@ -92,8 +100,9 @@ async function fetchLibrary() {
 function card(it) {
   const k = it.type + ":" + it.id;
   let pic = "";
-  if (it.poster) {
-    pic = `<img loading="lazy" src="${esc(it.poster)}" alt="${esc(it.title)}">`;
+  const poster = portraitImage(it);
+  if (poster) {
+    pic = `<img loading="lazy" src="${esc(poster)}" alt="${esc(it.title)}">`;
   } else {
     pic = `<div class="ph">
       <span class="ph-type">${esc(it.type).toUpperCase()}</span>
@@ -192,7 +201,7 @@ function drawHero() {
   if (!h || !heroItems.length) return;
   const it = heroItems[heroI];
   const k = it.type + ":" + it.id;
-  const bgImg = it.back || it.poster || "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1400&q=80";
+  const bgImg = landscapeImage(it) || "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1400&q=80";
   const typeLabel = it.type === "book" ? "Book" : it.type === "story" ? "Original Story" : it.type === "tv" ? "TV Series" : "Film";
 
   h.innerHTML = `<div class="bg" style="background-image:url(${esc(bgImg)})"></div>
@@ -303,7 +312,7 @@ async function openModal(k) {
   $("#modal").classList.add("open");
   document.body.style.overflow = "hidden";
 
-  const bgImg = it.back || it.poster || "";
+  const bgImg = landscapeImage(it);
   const isPick = it.isAuthorPick;
 
   let videoEmbed = "";
@@ -642,7 +651,7 @@ function showcaseMetadata(it) {
 
 function posterCard(item, index) {
   const rank = index + 1;
-  const image = item.poster || item.back || "";
+  const image = portraitImage(item);
   return `<button class="top10-card" data-showcase-index="${index}" aria-label="Rank ${rank}: ${esc(item.title)}">
     ${image ? `<img src="${esc(image)}" alt="${esc(item.title)}" loading="lazy">` : `<span class="top10-card-fallback">${esc(categoryLabel(item.type))}</span>`}
     <span class="top10-card-shade"></span>
@@ -687,7 +696,7 @@ function drawTopTen(resetTimer = false) {
   if (showcaseIndex >= showcaseItems.length) showcaseIndex = 0;
   const it = showcaseItems[showcaseIndex];
   const k = it.type + ":" + it.id;
-  const bgImg = it.back || it.poster || "";
+  const bgImg = landscapeImage(it);
   const metadata = showcaseMetadata(it);
   const creator = it.creator ? esc(it.creator) : "";
   const category = categoryLabel(it.type);
@@ -937,7 +946,7 @@ function countSuccessfulDiscoverySpin() {
 function discoveryResultMarkup(it) {
   const k = itemKey(it);
   const genres = Array.isArray(it.g) ? it.g.join(" · ") : "";
-  const image = it.back || it.poster || "";
+  const image = portraitImage(it);
   const metadata = showcaseMetadata(it);
   const category = categoryLabel(it.type);
 

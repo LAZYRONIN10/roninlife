@@ -23,6 +23,7 @@ const PORT = parseInt(process.env.PORT, 10) || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'ronin_secret_2024';
 const AUTHOR_EMAIL = process.env.AUTHOR_EMAIL || 'author@roninlife.com';
 const DATABASE_URL = process.env.DATABASE_URL || '';
+const IMAGEKIT_PRIVATE_KEY = process.env.IMAGEKIT_PRIVATE_KEY || '';
 
 const DATA_DIR = path.join(__dirname, 'data');
 const LIBRARY_FILE = path.join(DATA_DIR, 'library.json');
@@ -58,6 +59,7 @@ module.exports = {
   ADMIN_PASSWORD,
   AUTHOR_EMAIL,
   DATABASE_URL,
+  IMAGEKIT_PRIVATE_KEY,
   DATA_DIR,
   LIBRARY_FILE,
   SUGGESTIONS_FILE,

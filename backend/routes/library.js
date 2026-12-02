@@ -28,7 +28,7 @@ async function handleLibraryRoutes(req, res, pathname, body, sendJson) {
       return sendJson(res, 401, { error: 'Unauthorized: Author session required.' });
     }
 
-    const { type, title, creator, date, rating, isAuthorPick, poster, back, g, ov, url, fullText } = body || {};
+    const { type, title, creator, date, rating, isAuthorPick, poster, back, portraitImageUrl, landscapeImageUrl, g, ov, url, fullText } = body || {};
     if (!title || !title.trim()) {
       return sendJson(res, 400, { error: 'Title is required.' });
     }
@@ -41,8 +41,10 @@ async function handleLibraryRoutes(req, res, pathname, body, sendJson) {
       date: date ? String(date).trim() : new Date().getFullYear().toString(),
       rating: parseFloat(rating) || 9.5,
       isAuthorPick: Boolean(isAuthorPick),
-      poster: poster || '',
-      back: back || poster || '',
+      portraitImageUrl: portraitImageUrl || poster || '',
+      landscapeImageUrl: landscapeImageUrl || back || poster || '',
+      poster: portraitImageUrl || poster || '',
+      back: landscapeImageUrl || back || portraitImageUrl || poster || '',
       g: Array.isArray(g) ? g : (g ? String(g).split(',').map(s => s.trim()) : ['Featured']),
       ov: ov ? ov.trim() : '',
       url: url ? url.trim() : '',
@@ -50,7 +52,8 @@ async function handleLibraryRoutes(req, res, pathname, body, sendJson) {
     };
 
     if (isDbConnected()) {
-      await saveLibraryItem(newItem);
+      const saved = await saveLibraryItem(newItem);
+      if (!saved) return sendJson(res, 500, { error: 'Failed to save item to the database.' });
       const allItems = await getLibraryItems();
       syncLocalJson(allItems);
     } else {
@@ -60,6 +63,57 @@ async function handleLibraryRoutes(req, res, pathname, body, sendJson) {
     }
 
     return sendJson(res, 200, { success: true, item: newItem });
+  }
+
+  // PUT /api/items/:id (Author Only)
+  if (req.method === 'PUT' && pathname.startsWith('/api/items/')) {
+    if (!(await requireAdmin(req))) {
+      return sendJson(res, 401, { error: 'Unauthorized: Author session required.' });
+    }
+
+    const id = pathname.replace('/api/items/', '').trim();
+    const currentItem = (await getLibraryItems()).find(item => item.id === id);
+    if (!currentItem) {
+      return sendJson(res, 404, { error: 'Item not found.' });
+    }
+
+    const updatedItem = {
+      ...currentItem,
+      ...body,
+      id,
+      title: typeof body.title === 'string' ? body.title.trim() : currentItem.title,
+      creator: typeof body.creator === 'string' ? body.creator.trim() : currentItem.creator,
+      portraitImageUrl: typeof body.portraitImageUrl === 'string' && body.portraitImageUrl.trim()
+        ? body.portraitImageUrl
+        : (currentItem.portraitImageUrl || currentItem.poster || ''),
+      landscapeImageUrl: typeof body.landscapeImageUrl === 'string' && body.landscapeImageUrl.trim()
+        ? body.landscapeImageUrl
+        : (currentItem.landscapeImageUrl || currentItem.back || ''),
+      poster: typeof body.portraitImageUrl === 'string' && body.portraitImageUrl.trim()
+        ? body.portraitImageUrl
+        : (currentItem.portraitImageUrl || currentItem.poster || ''),
+      back: typeof body.landscapeImageUrl === 'string' && body.landscapeImageUrl.trim()
+        ? body.landscapeImageUrl
+        : (currentItem.landscapeImageUrl || currentItem.back || '')
+    };
+
+    if (!updatedItem.title) {
+      return sendJson(res, 400, { error: 'Title is required.' });
+    }
+
+    if (isDbConnected()) {
+      const saved = await saveLibraryItem(updatedItem);
+      if (!saved) return sendJson(res, 500, { error: 'Failed to update item in the database.' });
+      syncLocalJson(await getLibraryItems());
+    } else {
+      const library = readJson(LIBRARY_FILE, []);
+      const itemIndex = library.findIndex(item => item.id === id);
+      if (itemIndex < 0) return sendJson(res, 404, { error: 'Item not found.' });
+      library[itemIndex] = updatedItem;
+      syncLocalJson(library);
+    }
+
+    return sendJson(res, 200, { success: true, item: updatedItem });
   }
 
   // DELETE /api/items/:id (Author Only)

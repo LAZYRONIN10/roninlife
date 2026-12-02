@@ -14,6 +14,7 @@
   <link rel="shortcut icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="favicon.png">
   <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="css/scrollbar.css">
 </head>
 
 <body>
@@ -78,7 +79,7 @@
     <!-- Tab 1: Publish New Item -->
     <div id="tabPublish" class="panel-section active">
       <div class="form-card">
-        <h2 style="font:700 1.3rem var(--display);margin-bottom:16px">Publish to Vault</h2>
+        <h2 id="publishHeading" style="font:700 1.3rem var(--display);margin-bottom:16px">Publish to Vault</h2>
         <form id="publishForm" onsubmit="handlePublishSubmit(event)">
           <div class="form-grid">
             <div class="form-group">
@@ -122,13 +123,25 @@
             </div>
 
             <div class="form-group full">
-              <label>Cover Image (Upload File or Paste Web Link)</label>
-              <div class="img-upload-box" onclick="document.getElementById('uFile').click()">
-                <span id="uploadPrompt">Upload image from computer</span>
-                <img id="imgPreview" class="img-preview" alt="Preview">
-                <input type="file" id="uFile" accept="image/*" style="display:none" onchange="previewFile(this)">
+              <label for="uPortraitUrl">Portrait Image (Card Poster)</label>
+              <small>Recommended 2:3 portrait format. Used in cards, posters, and compact displays.</small>
+              <div class="img-upload-box" onclick="document.getElementById('uPortraitFile').click()">
+                <span id="portraitUploadPrompt">Upload portrait image from computer</span>
+                <img id="portraitPreview" class="img-preview portrait-preview" alt="Portrait image preview">
+                <input type="file" id="uPortraitFile" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" style="display:none" onclick="event.stopPropagation()" onchange="previewFile(this, 'portrait')">
               </div>
-              <input id="uPosterUrl" type="url" placeholder="Or paste an image URL (https://...)" style="margin-top:8px" oninput="previewUrl(this.value)">
+              <input id="uPortraitUrl" type="url" placeholder="Or paste a portrait image URL (https://...)" style="margin-top:8px" oninput="previewUrl(this.value, 'portrait')">
+            </div>
+
+            <div class="form-group full">
+              <label for="uLandscapeUrl">Landscape Image (Detail Background)</label>
+              <small>Recommended 16:9 landscape format. Used as the expanded detail hero image.</small>
+              <div class="img-upload-box" onclick="document.getElementById('uLandscapeFile').click()">
+                <span id="landscapeUploadPrompt">Upload landscape image from computer</span>
+                <img id="landscapePreview" class="img-preview landscape-preview" alt="Landscape image preview">
+                <input type="file" id="uLandscapeFile" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" style="display:none" onclick="event.stopPropagation()" onchange="previewFile(this, 'landscape')">
+              </div>
+              <input id="uLandscapeUrl" type="url" placeholder="Or paste a landscape image URL (https://...)" style="margin-top:8px" oninput="previewUrl(this.value, 'landscape')">
             </div>
 
             <div class="form-group full">
@@ -150,6 +163,7 @@
           </div>
 
           <div style="margin-top:20px;display:flex;justify-content:flex-end">
+            <button type="button" class="btn ghost" id="cancelEditBtn" style="display:none" onclick="cancelEdit()">Cancel Edit</button>
             <button type="submit" class="btn primary" id="publishSubmitBtn">Publish to Vault</button>
           </div>
         </form>

@@ -239,6 +239,11 @@ body {
   font-weight: 600;
 }
 
+.form-group small {
+  color: var(--mute);
+  font-size: .72rem;
+}
+
 .form-group input, .form-group select, .form-group textarea {
   padding: 11px 14px;
   border-radius: 12px;
@@ -265,8 +270,18 @@ body {
 
 .img-preview {
   max-height: 140px;
+  max-width: 100%;
   border-radius: 8px;
   display: none;
+  object-fit: cover;
+}
+
+.portrait-preview {
+  aspect-ratio: 2 / 3;
+}
+
+.landscape-preview {
+  aspect-ratio: 16 / 9;
 }
 
 /* Items Table */

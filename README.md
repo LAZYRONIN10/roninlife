@@ -86,10 +86,12 @@ roninlife-app/
    - **Instance Type**: `Free`
 5. In **Environment Variables**, add:
    - `DATABASE_URL`: *(Paste your Neon connection string)*
+   - `IMAGEKIT_PRIVATE_KEY`: *(ImageKit private API key; used only by the protected server upload endpoint)*
    - `ADMIN_PASSWORD`: *(Choose a strong secret author password)*
    - `AUTHOR_EMAIL`: *(Your email address)*
 6. Click **Deploy Web Service**!
 7. The database tables (`users`, `library_items`, `suggestions`, `sessions`) will be automatically created and seeded on the first boot.
+8. On startup, existing library records are migrated to `portrait_image_url` and `landscape_image_url`; blank landscape values are initialized from their existing image URL without replacing populated values.
 
 ---
 
@@ -106,6 +108,7 @@ roninlife-app/
    ADMIN_PASSWORD=your_secret_password
    AUTHOR_EMAIL=author@roninlife.com
    DATABASE_URL=postgresql://user:pass@ep-xyz.neon.tech/neondb?sslmode=require
+   IMAGEKIT_PRIVATE_KEY=your_imagekit_private_key
    ```
    *(Note: If `DATABASE_URL` is omitted, the app automatically runs in local JSON file-based mode!)*
 
@@ -156,5 +159,7 @@ If you wish to host the dynamic author backend with persistent live API authenti
 - Navigate to `http://localhost:3000/admin` and enter your password.
 - Once authenticated, you can:
   - 🚀 **Publish new books, short stories, films, or series**
+  - 🖼️ **Upload separate portrait card art and landscape detail art to ImageKit**
+  - ✏️ **Edit existing titles and replace either image independently**
   - 📚 **Manage and delete vault items**
   - 📥 **Review and adopt recommendations from visitors**
